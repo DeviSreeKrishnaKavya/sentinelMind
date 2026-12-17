@@ -1,0 +1,5 @@
+Flask
+Flask-WTF
+groq
+hindsight-client
+python-dotenv

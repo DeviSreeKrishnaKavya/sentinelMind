@@ -1,0 +1,17 @@
+[
+  {
+    "title": "Synthetic SSH password-spray signals",
+    "description": "A lab Linux host generated repeated authentication failures followed by one successful login from an unfamiliar test address.",
+    "logs": "2026-10-12T09:10:02Z auth sshd[4102]: Failed password for invalid user build from 198.51.100.24 port 52310\n2026-10-12T09:10:05Z auth sshd[4103]: Failed password for ops from 198.51.100.24 port 52312\n2026-10-12T09:11:44Z auth sshd[4118]: Accepted password for labuser from 198.51.100.24 port 52344\n2026-10-12T09:12:07Z auth sudo: labuser : TTY=pts/0 ; COMMAND=/usr/bin/id"
+  },
+  {
+    "title": "Synthetic suspicious script execution",
+    "description": "An endpoint alert flagged an encoded script launched by a document reader on an isolated test workstation.",
+    "logs": "2026-10-12T13:22:18Z endpoint host=workstation-test process=script-host.exe parent=reader-test.exe user=analyst-lab\n2026-10-12T13:22:18Z endpoint alert=encoded-command command_line=[REDACTED_SYNTHETIC]\n2026-10-12T13:22:21Z endpoint network_event host=workstation-test destination=203.0.113.31 result=blocked-by-lab-simulator"
+  },
+  {
+    "title": "Synthetic unusual DNS volume",
+    "description": "A training sensor observed an unusual volume of DNS queries from a demo server. Determine whether the pattern is consistent with misconfiguration or suspicious activity.",
+    "logs": "2026-10-12T16:05:00Z dns sensor=training-net host=demo-server.test query_count_5m=742\n2026-10-12T16:05:02Z dns sensor=training-net host=demo-server.test unique_subdomains_5m=186\n2026-10-12T16:06:10Z dns sensor=training-net host=demo-server.test resolver=192.0.2.53 response=NOERROR"
+  }
+]

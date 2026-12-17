@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SentinelMind | Incident Response</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('index') }}"><span class="brand-mark">S</span> SentinelMind</a>
+    <span class="topbar-note">AI-assisted incident response</span>
+  </header>
+
+  <main class="layout">
+    <section class="intro">
+      <p class="eyebrow">SECURITY OPERATIONS</p>
+      <h1>Investigate with context.<br><span>Learn from confirmed outcomes.</span></h1>
+      <p class="intro-copy">Analyze security signals with Groq and use Hindsight to recall prior analyst-confirmed resolutions. Recommendations are advisory; no response action is executed.</p>
+    </section>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="notices" aria-live="polite">
+          {% for category, message in messages %}
+            <p class="notice notice-{{ category }}">{{ message }}</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <section class="panel submit-panel">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">NEW INVESTIGATION</p>
+          <h2>Analyze an incident</h2>
+        </div>
+        <button class="button button-muted" id="example-button" type="button">Load synthetic example</button>
+      </div>
+      <form action="{{ url_for('analyze') }}" method="post" class="incident-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="description">Incident description <span>Optional if logs are supplied</span></label>
+        <textarea id="description" name="description" maxlength="10000" rows="3" placeholder="What triggered the investigation? Include relevant scope or business context."></textarea>
+        <label for="logs">Security logs <span>Redact secrets and personal data before submitting</span></label>
+        <textarea id="logs" name="logs" maxlength="30000" rows="8" placeholder="Paste relevant security events, timestamps, and source context."></textarea>
+        <div class="form-footer">
+          <span id="char-count">0 / 30,000 log characters</span>
+          <button class="button button-primary" type="submit">Analyze incident <span aria-hidden="true">→</span></button>
+        </div>
+      </form>
+    </section>
+
+    <section class="history-section">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">CASE WORKSPACE</p>
+          <h2>Incident history <span class="count">{{ incidents|length }}</span></h2>
+        </div>
+        <p class="history-note">Latest 25 cases · stored locally in this workspace</p>
+      </div>
+
+      {% if incidents %}
+        <div class="incident-list">
+          {% for incident in incidents %}
+            <article class="panel incident-card" id="incident-{{ incident.id }}">
+              <div class="incident-header">
+                <div>
+                  <p class="incident-meta">{{ incident.created_at[:19].replace('T', ' ') }} UTC · {{ incident.id[:8] }}</p>
+                  <h3>{{ incident.description or "Log-based investigation" }}</h3>
+                </div>
+                <span class="severity severity-{{ incident.analysis.severity }}">{{ incident.analysis.severity }}</span>
+              </div>
+              <div class="memory-line">
+                <span class="memory-dot"></span>
+                {% if incident.memory_count %}
+                  Hindsight supplied {{ incident.memory_count }} prior memory item{% if incident.memory_count != 1 %}s{% endif %} to the analysis.
+                {% else %}
+                  No relevant Hindsight memories were returned for this analysis.
+                {% endif %}
+              </div>
+              {% if incident.security_logs %}
+                <details class="log-details">
+                  <summary>View submitted logs</summary>
+                  <pre>{{ incident.security_logs }}</pre>
+                </details>
+              {% endif %}
+
+              <div class="analysis-grid">
+                <section>
+                  <h4>Attack types</h4>
+                  <ul>{% for item in incident.analysis.attack_types %}<li>{{ item }}</li>{% else %}<li>Not determined</li>{% endfor %}</ul>
+                </section>
+                <section>
+                  <h4>Evidence</h4>
+                  <ul>{% for item in incident.analysis.evidence %}<li>{{ item }}</li>{% else %}<li>No evidence reported</li>{% endfor %}</ul>
+                </section>
+                <section>
+                  <h4>Possible root causes</h4>
+                  <ul>{% for item in incident.analysis.possible_root_causes %}<li>{{ item }}</li>{% else %}<li>Not determined</li>{% endfor %}</ul>
+                </section>
+                <section>
+                  <h4>Defensive recommendations</h4>
+                  <ul>{% for item in incident.analysis.recommendations %}<li>{{ item }}</li>{% else %}<li>None returned</li>{% endfor %}</ul>
+                </section>
+              </div>
+
+              {% if incident.analysis.memory_informed_recommendations %}
+                <section class="memory-recommendations">
+                  <h4>Memory-informed recommendations</h4>
+                  <ul>{% for item in incident.analysis.memory_informed_recommendations %}<li>{{ item }}</li>{% endfor %}</ul>
+                  <p>Based on retrieved analyst-confirmed outcomes; verify applicability to this case.</p>
+                </section>
+              {% endif %}
+
+              {% if incident.confirmed_outcome %}
+                <section class="confirmed-box">
+                  <div class="confirmed-heading">
+                    <h4>Analyst-confirmed outcome</h4>
+                    <span class="memory-status status-{{ incident.memory_status }}">{{ incident.memory_status.replace('_', ' ') }}</span>
+                  </div>
+                  <p>{{ incident.confirmed_outcome }}</p>
+                  {% if incident.memory_error %}<p class="inline-error">{{ incident.memory_error }}</p>{% endif %}
+                  {% if incident.memory_status != 'stored' %}
+                    <form action="{{ url_for('retry_memory', incident_id=incident.id) }}" method="post">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button class="button button-muted button-small" type="submit">Retry Hindsight storage</button>
+                    </form>
+                  {% endif %}
+                </section>
+              {% else %}
+                <details class="confirmation">
+                  <summary>Confirm actual resolution</summary>
+                  <p>Only text you enter here is sent to Hindsight after confirmation. AI-generated classifications and raw logs are never retained as verified outcomes.</p>
+                  <form action="{{ url_for('confirm_outcome', incident_id=incident.id) }}" method="post" class="confirm-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label for="outcome-{{ incident.id }}">Verified incident details and actual resolution</label>
+                    <textarea id="outcome-{{ incident.id }}" name="outcome" maxlength="5000" rows="3" required placeholder="Record what the analyst verified and how the incident was resolved. Avoid secrets and personal data."></textarea>
+                    <label class="checkbox-label">
+                      <input type="checkbox" name="analyst_confirmed" value="yes" required>
+                      I confirm this outcome is analyst-verified and appropriate to retain.
+                    </label>
+                    <button class="button button-primary button-small" type="submit">Confirm and save outcome</button>
+                  </form>
+                </details>
+              {% endif %}
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="panel empty-state">
+          <span class="empty-icon">◎</span>
+          <h3>No investigations yet</h3>
+          <p>Submit a security description or logs to start. Try a synthetic example to explore the workflow.</p>
+        </div>
+      {% endif %}
+    </section>
+    <footer>SentinelMind MVP · Synthetic data only · Analyst approval required for all actions</footer>
+  </main>
+</body>
+</html>
